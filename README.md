@@ -20,7 +20,7 @@ Questions for [Pi](https://pi.dev) in its own prompt. It gives the model the too
 ──────────────────────────────────────────────────────────────────────────────
 ```
 
-- **Your answer is a prompt like any other.** The question stands above Pi's prompt instead of in its place. So a typed answer has all that your prompt has: dictation, paste, completion, history and `/commands`.
+- **Your answer is a prompt like any other.** The question stands above Pi's prompt instead of in its place, also when another extension draws that prompt. So a typed answer has all that your prompt has: dictation, paste, completion, history and `/commands`.
 - **Every option is in view.** In a short terminal the descriptions of the other options give way, and never a label. Nothing is lost: the transcript then holds the whole question.
 - **You can read what came before.** Scroll up in a short terminal, and the question folds into one row. Any key brings it back, and answers nothing.
 - **It takes no key meant for something else.** The question waits until you stop typing, and gives an unsent message back after your answer.

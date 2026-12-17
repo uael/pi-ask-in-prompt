@@ -1,11 +1,12 @@
-/** Pi's prompt with a question above it: one prompt, so that all that works in it also works for a typed answer. */
+/** The installed prompt with a question above it: one prompt, so that all that works in it also works for a typed answer. */
 
-import { CustomEditor, getMarkdownTheme, type KeybindingsManager, type Theme } from "@earendil-works/pi-coding-agent";
+import { getMarkdownTheme, type KeybindingsManager, type Theme } from "@earendil-works/pi-coding-agent";
 import {
 	type Component,
 	type Container,
 	decodePrintableKey,
-	type EditorTheme,
+	type Editor,
+	type EditorComponent,
 	Markdown,
 	matchesKey,
 	truncateToWidth,
@@ -30,7 +31,23 @@ interface Row {
 	option?: number;
 }
 
-export class QuestionPrompt extends CustomEditor {
+/** Puts the question above `editor`, a prompt that nothing else holds: the keys and clicks of the question stop there. */
+export function askAbove(editor: EditorComponent, tui: TUI, keys: KeybindingsManager, asking: Asking, colors: Theme): EditorComponent {
+	const question = new QuestionPrompt(
+		{ input: editor.handleInput.bind(editor), render: editor.render.bind(editor), mouse: editor.handleMouse?.bind(editor) },
+		editor,
+		tui,
+		keys,
+		asking,
+		colors,
+	);
+	editor.handleInput = (data) => question.handleInput(data);
+	editor.handleMouse = (event) => question.handleMouse(event);
+	editor.render = (width) => question.render(width);
+	return editor;
+}
+
+class QuestionPrompt {
 	private shown: Row[] = [];
 	/** While the user reads the conversation above in a short terminal, the question folds into one row. */
 	private folded = false;
@@ -42,21 +59,24 @@ export class QuestionPrompt extends CustomEditor {
 	private spaces = 0;
 
 	constructor(
-		tui: TUI,
-		theme: EditorTheme,
+		private readonly prompt: {
+			input: (data: string) => void;
+			render: (width: number) => readonly string[];
+			mouse: Component["handleMouse"];
+		},
+		private readonly editor: EditorComponent & Partial<Pick<Editor, "isShowingAutocomplete">>,
+		private readonly tui: TUI,
 		private readonly keys: KeybindingsManager,
 		private readonly asking: Asking,
 		private readonly colors: Theme,
-	) {
-		super(tui, theme, keys, { embedWorkingStatus: true });
-	}
+	) {}
 
-	override handleInput(data: string): void {
+	handleInput(data: string): void {
 		const { asking, keys, spaces } = this;
 		this.spaces = 0;
-		if (this.isShowingAutocomplete()) return super.handleInput(data);
+		if (this.editor.isShowingAutocomplete?.()) return this.prompt.input(data);
 		if (keys.matches(data, "app.interrupt")) return asking.dismiss();
-		if (this.getText()) return super.handleInput(data);
+		if (this.editor.getText()) return this.prompt.input(data);
 		if (keys.matches(data, "app.clear")) return asking.dismiss();
 
 		const several = asking.questions.length > 1;
@@ -87,13 +107,13 @@ export class QuestionPrompt extends CustomEditor {
 										: undefined;
 		const { folded } = this;
 		this.folded = false;
-		if (!act) super.handleInput(data);
+		if (!act) this.prompt.input(data);
 		else if (!folded) act(); // else the key only brings the question back: nobody answers what they do not see
 	}
 
-	override handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+	handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
 		const rows = this.shown.length;
-		if (event.y >= rows) return super.handleMouse({ ...event, y: event.y - rows, height: event.height - rows });
+		if (event.y >= rows) return this.prompt.mouse?.({ ...event, y: event.y - rows, height: event.height - rows });
 		const option = this.shown[event.y]?.option;
 		if (event.type !== "click" || (option === undefined && !this.folded)) return undefined;
 		this.folded = false;
@@ -101,8 +121,8 @@ export class QuestionPrompt extends CustomEditor {
 		return { handled: true, render: true };
 	}
 
-	override render(width: number): string[] {
-		const prompt = super.render(width);
+	render(width: number): string[] {
+		const prompt = this.prompt.render(width);
 		const free = this.tui.terminal.rows - this.others(width) - prompt.length;
 		const open = this.asking.question ? this.ask(this.asking.question, width, free) : this.review(width);
 		this.fold(free - open.length < this.tui.terminal.rows / 2);
@@ -128,7 +148,7 @@ export class QuestionPrompt extends CustomEditor {
 		// Pi tells a component no height, so this reads its layout: the root is private in the fullscreen mode.
 		const root = (this.tui as { layoutRoot?: Container }).layoutRoot ?? (this.tui as unknown as Container);
 		const parts = (one: Component) => (one as Partial<Container>).children ?? [];
-		const slot = (one: Component) => parts(one).includes(this);
+		const slot = (one: Component) => parts(one).includes(this.editor);
 		const dock = [root, ...root.children].find((one) => parts(one).some(slot));
 		if (!dock) return OTHERS;
 		const conversation = dock === root ? 1 : 0;

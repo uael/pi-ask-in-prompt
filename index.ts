@@ -6,11 +6,11 @@
  */
 
 import { setTimeout as sleep } from "node:timers/promises";
-import { type ExtensionAPI, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
+import { CustomEditor, type ExtensionAPI, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { type Component, isKeyRelease, Markdown, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { Asking, labelOf, type Outcome, type Question, reportOf, wordsOf } from "./asking.ts";
-import { QuestionPrompt } from "./prompt.ts";
+import { askAbove } from "./prompt.ts";
 
 const NAME = "ask_user_question";
 /** A question waits until the user has typed nothing for this many ms, so that it takes no key meant for a message. */
@@ -125,7 +125,11 @@ export default function (pi: ExtensionAPI) {
 					signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
 					asking = new Asking(id, questions, resolve);
 					const now = asking;
-					ui.setEditorComponent((tui, theme, keys) => new QuestionPrompt(tui, theme, keys, now, ui.theme));
+					// The prompt that another extension installed keeps its look: a new one of it takes the question.
+					ui.setEditorComponent((tui, theme, keys) => {
+						const prompt = editor?.(tui, theme, keys) ?? new CustomEditor(tui, theme, keys, { embedWorkingStatus: true });
+						return askAbove(prompt, tui, keys, now, ui.theme);
+					});
 					ui.setWorkingMessage("Waiting for your answer");
 					// An empty overlay: only an overlay or a dialog can report to the terminal that Pi waits for the user.
 					void ui.custom<void>(
