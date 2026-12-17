@@ -38,8 +38,8 @@ export class QuestionPrompt extends CustomEditor {
 	private fresh = false;
 	private following = true;
 	private top = 0;
-	/** The option that the last key, a space, ticked. */
-	private spaced?: number;
+	/** How many spaces in a row have just ticked the option of the cursor or taken its tick back. */
+	private spaces = 0;
 
 	constructor(
 		tui: TUI,
@@ -52,8 +52,8 @@ export class QuestionPrompt extends CustomEditor {
 	}
 
 	override handleInput(data: string): void {
-		const { asking, keys, spaced } = this;
-		this.spaced = undefined;
+		const { asking, keys, spaces } = this;
+		this.spaces = 0;
 		if (this.isShowingAutocomplete()) return super.handleInput(data);
 		if (keys.matches(data, "app.interrupt")) return asking.dismiss();
 		if (this.getText()) return super.handleInput(data);
@@ -75,12 +75,15 @@ export class QuestionPrompt extends CustomEditor {
 								? () => asking.turn(-1)
 								: asking.question?.multiSelect && asking.question.options[asking.row] && matchesKey(data, "space")
 									? () => {
-											this.spaced = asking.row;
+											this.spaces = spaces + 1;
 											asking.take();
 										}
-									: // A dictation takes back the space that started it.
-										spaced !== undefined && matchesKey(data, "backspace")
-										? () => asking.take(spaced)
+									: // A dictation takes back the spaces that started it.
+										spaces && matchesKey(data, "backspace")
+										? () => {
+												this.spaces = spaces - 1;
+												asking.take();
+											}
 										: undefined;
 		const { folded } = this;
 		this.folded = false;
