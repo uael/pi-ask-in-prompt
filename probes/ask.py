@@ -182,8 +182,8 @@ with Pi(question()) as pi:
 with Pi(question(many=True)) as pi:
     pi.ask().key("3", "2", UP, " ", DOWN, " ")
     check("digits and the space bar tick", pi.text.count("[✔]") == 2 and "2. [ ]" in pi.text, pi)
-    pi.key(DOWN, " ", BACKSPACE)
-    check("a dictation that takes its space back takes the tick back", pi.text.count("[✔]") == 2, pi)
+    pi.key(DOWN, " ", " ", BACKSPACE, BACKSPACE)
+    check("a dictation that takes its spaces back leaves the ticks as they were", pi.text.count("[✔]") == 2, pi)
     pi.key(DOWN, " ", BACKSPACE)
     check("the space bar submits nothing", "❯ Submit" in pi.text and len(pi.requests) == 1, pi)
     pi.key("and warm it", ENTER, wait=0.5)
