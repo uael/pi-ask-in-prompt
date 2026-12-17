@@ -33,7 +33,9 @@ pi install git:github.com/uael/pi-ask-in-prompt
 
 Remove any other package that gives the tool `ask_user_question`.
 
-## Keys
+## Use
+
+The model calls `ask_user_question` itself. You answer with these keys:
 
 | Key | What it does |
 | --- | --- |
